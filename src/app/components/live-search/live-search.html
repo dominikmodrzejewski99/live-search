@@ -1,0 +1,9 @@
+<label>Search:</label>
+<input type="text" [formControl]="searchControl">
+
+<div>
+  @for (product of searchProducts | async; track product.id) {
+      {{product.name}}
+      <br>
+  }
+</div>
