@@ -1,15 +1,24 @@
-import {Component, inject} from '@angular/core';
+import {Component, inject, signal} from '@angular/core';
 import {FormControl, ReactiveFormsModule} from '@angular/forms';
-import {debounceTime, distinctUntilChanged, Observable, switchMap} from 'rxjs';
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  map,
+  Observable, of,
+  startWith,
+  switchMap, tap
+} from 'rxjs';
 import {HttpClient} from '@angular/common/http';
-import {AsyncPipe} from '@angular/common';
+import {AsyncPipe, DatePipe} from '@angular/common';
 import {Product} from '../../shared/model/product.model';
 
 @Component({
   selector: 'app-live-search',
   imports: [
     ReactiveFormsModule,
-    AsyncPipe
+    AsyncPipe,
+    DatePipe
   ],
   templateUrl: './live-search.html',
   styleUrl: './live-search.css',
@@ -17,11 +26,28 @@ import {Product} from '../../shared/model/product.model';
 export class LiveSearch {
   private http = inject(HttpClient);
 
+  public isLoading = signal(false);
   public searchControl: FormControl = new FormControl('');
 
   public searchProducts: Observable<Product[]> = this.searchControl.valueChanges.pipe(
-    distinctUntilChanged(),
+    startWith(''),
     debounceTime(300),
-    switchMap((query: string) => this.http.get<Product[]>(`/api/products?name=^${query}`)
-  ));
+    distinctUntilChanged(),
+    switchMap((query: string) => {
+      this.isLoading.set(true);
+      const url = query ? `/api/products?name=^${query}` : '/api/products';
+
+      return this.http.get<Product[]>(url).pipe(
+        map(products => products
+          .filter(product => product.inStock)
+          .sort((a, b) => new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime())
+        ),
+        tap(() => this.isLoading.set(false)),
+        catchError(() => {
+          this.isLoading.set(false);
+          return of([]);
+        })
+      );
+    })
+  );
 }
