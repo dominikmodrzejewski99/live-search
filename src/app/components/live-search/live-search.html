@@ -1,12 +1,12 @@
-<label>Search:</label>
-<input type="search" [formControl]="searchControl">
+<label for="search">Search:</label>
+<input id="search" aria-autocomplete="list" aria-label="Search products" type="search" [formControl]="searchControl">
 <br>
-@if (searchProducts | async; as products) {
+@if (searchProducts(); as products) {
   @if (isLoading()) {
     <div class="loader">Loading...</div>
   } @else {
     @for (product of products; track product.id) {
-      {{ product.name }} | {{ product.addedDate | date: 'medium': 'UTC': 'pl' }}
+      {{ product.name }} | {{ product.addedDate | date: 'mediumDate' }}
       <br>
     } @empty {
       @if (searchControl.value) {

@@ -9,45 +9,49 @@ import {
   startWith,
   switchMap, tap
 } from 'rxjs';
-import {HttpClient} from '@angular/common/http';
-import {AsyncPipe, DatePipe} from '@angular/common';
+import {DatePipe} from '@angular/common';
 import {Product} from '../../shared/model/product.model';
+import { ProductService } from '../../shared/services/product';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-live-search',
-  imports: [
-    ReactiveFormsModule,
-    AsyncPipe,
-    DatePipe
-  ],
+  imports: [ReactiveFormsModule, DatePipe],
   templateUrl: './live-search.html',
   styleUrl: './live-search.css',
 })
 export class LiveSearch {
-  private http = inject(HttpClient);
+  private productsService = inject(ProductService);
+
+  public hasError = signal(false);
 
   public isLoading = signal(false);
-  public searchControl: FormControl = new FormControl('');
+  public searchControl: FormControl = new FormControl<string>('');
 
-  public searchProducts: Observable<Product[]> = this.searchControl.valueChanges.pipe(
+  public searchProducts$: Observable<Product[]> = this.searchControl.valueChanges.pipe(
     startWith(''),
     debounceTime(300),
     distinctUntilChanged(),
+    tap(() => this.hasError.set(false)),
     switchMap((query: string) => {
       this.isLoading.set(true);
-      const url = query ? `/api/products?name=^${query}` : '/api/products';
 
-      return this.http.get<Product[]>(url).pipe(
-        map(products => products
-          .filter(product => product.inStock)
-          .sort((a, b) => new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime())
+      return this.productsService.getProducts(query).pipe(
+        map((products) =>
+          products
+            .filter((product) => product.inStock)
+            .sort((a, b) => new Date(b.addedDate).getTime() - new Date(a.addedDate).getTime()),
         ),
         tap(() => this.isLoading.set(false)),
         catchError(() => {
+          this.hasError.set(true);
           this.isLoading.set(false);
           return of([]);
-        })
+        }),
       );
-    })
+    }),
+    takeUntilDestroyed(),
   );
+
+  public searchProducts = toSignal(this.searchProducts$, {initialValue: []});
 }
